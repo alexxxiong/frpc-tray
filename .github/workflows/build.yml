@@ -4,7 +4,6 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -26,7 +25,7 @@ jobs:
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$($version.ToString(3))") { throw 'Version mismatch' }
           Write-Host "FrpcTray $version"
           New-Item -ItemType Directory dist
-          Copy-Item FrpcTray.exe, build.bat, frpc.example.toml, FrpcTray.example.json, README.md dist
+          Copy-Item FrpcTray.exe, build.bat, frpc.toml.example, frpc-tray.example.json, README.md dist
           Set-Location dist
           Get-ChildItem -File | Where-Object Name -ne SHA256SUMS.txt | Sort-Object Name | ForEach-Object {
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"

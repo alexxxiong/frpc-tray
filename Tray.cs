@@ -14,7 +14,7 @@ using System.Security.Principal;
 using System.Windows.Forms;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
-[assembly:System.Reflection.AssemblyVersion("0.1.0.0")]
+[assembly:System.Reflection.AssemblyVersion("0.1.1.0")]
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 class Settings {
@@ -33,6 +33,7 @@ class Tray : ApplicationContext {
     static string Error(string message){return Json(new {ok=false,error=message});}
     [STAThread] static int Main(string[] args){
         if(args.Length>0){
+            if(args[0].StartsWith("--")) args[0]=args[0].Substring(2);
             string result;
             try {
                 using(var pipe=new NamedPipeClientStream(".",Pipe,PipeDirection.InOut,PipeOptions.None,TokenImpersonationLevel.Identification)){
@@ -95,7 +96,7 @@ class Tray : ApplicationContext {
     void ReadConfig(){
         config=new Settings();configError="";
         try {
-            string path=Path.Combine(Root,"FrpcTray.json");
+            string path=Path.Combine(Root,"frpc-tray.json");
             if(!File.Exists(path)) return;
             var s=new JavaScriptSerializer().Deserialize<Settings>(File.ReadAllText(path));
             if(s.adminPort<0 || s.adminPort>65535 || s.probePort<0 || s.probePort>65535 ||
@@ -103,9 +104,9 @@ class Tray : ApplicationContext {
             config=s;
         }catch(Exception){configError="托盘配置错误";Log(configError);}
     }
-    string Api(string action){
+    string ApiStatus(){
         if(config.adminPort==0) throw new InvalidOperationException("未启用 Admin API");
-        var req=(HttpWebRequest)WebRequest.Create("http://127.0.0.1:"+config.adminPort+"/api/"+action);
+        var req=(HttpWebRequest)WebRequest.Create("http://127.0.0.1:"+config.adminPort+"/api/status");
         req.Proxy=null;req.AllowAutoRedirect=false;req.Timeout=req.ReadWriteTimeout=1200;
         req.Headers["Authorization"]="Basic "+Convert.ToBase64String(Encoding.UTF8.GetBytes(config.user+":"+config.password));
         using(var response=(HttpWebResponse)req.GetResponse()){
@@ -119,7 +120,7 @@ class Tray : ApplicationContext {
         if(!good)info.Add(configError);
         if(config.adminPort>0){
             try {
-                var groups=new JavaScriptSerializer().Deserialize<Dictionary<string,Dictionary<string,object>[]>>(Api("status"));
+                var groups=new JavaScriptSerializer().Deserialize<Dictionary<string,Dictionary<string,object>[]>>(ApiStatus());
                 int total=0,running=0;
                 foreach(var group in groups.Values) if(group!=null) foreach(var proxy in group){
                     total++;
@@ -186,11 +187,11 @@ class Tray : ApplicationContext {
                 case "reload":
                     ReadConfig();check=DateTime.MinValue;
                     if(child==null || !child.Alive)return Error("frpc 未运行");
-                    try{Api("reload");Log("reload 成功");}
+                    try{Child.Reload(Log);Log("reload 成功");}
                     catch(Exception ex){Log("reload 失败 "+ex.Message);return Error(ex.Message);}
                     break;
                 case "status":break;
-                default:return Error("status | reload | restart | stop | logs N");
+                default:return Error("--status | --reload | --restart | --start | --stop | --logs N");
             }
             Tick();
             return Json(new{ok=cmd=="status" || !enabled || child!=null,enabled=enabled,
@@ -273,7 +274,7 @@ class Tray : ApplicationContext {
         add("启动",()=>run("start"));add("停止",()=>run("stop"));add("重启",()=>run("restart"));
         add("热加载 reload",()=>run("reload"));add("实时日志",ShowLogs);
         add("编辑 frpc.toml",()=>Process.Start("notepad.exe","\""+Path.Combine(Root,"frpc.toml")+"\""));
-        add("编辑 FrpcTray.json",()=>Process.Start("notepad.exe","\""+Path.Combine(Root,"FrpcTray.json")+"\""));
+        add("编辑 frpc-tray.json",()=>Process.Start("notepad.exe","\""+Path.Combine(Root,"frpc-tray.json")+"\""));
         add("程序目录",()=>Process.Start(Root));add("日志目录",()=>Process.Start(Folder));
         var auto=new ToolStripMenuItem("登录时启动");
         string entry="\""+Application.ExecutablePath+"\"";

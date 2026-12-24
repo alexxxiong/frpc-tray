@@ -46,7 +46,17 @@ sealed class Child : IDisposable {
     static void Check(bool ok){if(!ok) throw new Win32Exception();}
     static void Close(ref IntPtr h){if(h!=IntPtr.Zero) CloseHandle(h); h=IntPtr.Zero;}
 
-    public Child(Action<string> log){
+    [DllImport(K,SetLastError=true)] static extern bool GetExitCodeProcess(IntPtr process,out uint code);
+    public static void Reload(Action<string> log){
+        using(var command=new Child(log,"reload -c frpc.toml")){
+            if(WaitForSingleObject(command.process,15000)!=0)throw new TimeoutException("reload 超时");
+            uint code;
+            Check(GetExitCodeProcess(command.process,out code));
+            if(code!=0)throw new InvalidOperationException("reload 退出码 "+code);
+        }
+    }
+    public Child(Action<string> log):this(log,"-c frpc.toml"){}
+    Child(Action<string> log,string args){
         IntPtr read=IntPtr.Zero,write=IntPtr.Zero;
         Handles pi=new Handles();
         try {
@@ -61,7 +71,7 @@ sealed class Child : IDisposable {
             string cwd=AppDomain.CurrentDomain.BaseDirectory;
             string exe=Path.Combine(cwd,"frpc.exe");
             // Keep the primary thread suspended until the job owns the process.
-            Check(CreateProcess(exe,new StringBuilder("\""+exe+"\" -c frpc.toml"),IntPtr.Zero,IntPtr.Zero,
+            Check(CreateProcess(exe,new StringBuilder("\""+exe+"\" "+args),IntPtr.Zero,IntPtr.Zero,
                 true,0x08000004,IntPtr.Zero,cwd,ref si,out pi));
             process=pi.process;
             Pid=pi.pid;

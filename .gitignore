@@ -4,8 +4,8 @@
 !/Child.cs
 !/README.md
 !/build.bat
-!/frpc.example.toml
-!/FrpcTray.example.json
+!/frpc.toml.example
+!/frpc-tray.example.json
 !/.github/
 !/.github/workflows/
 !/.github/workflows/build.yml
