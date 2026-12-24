@@ -1,0 +1,6 @@
+{
+  "adminPort": 7400,
+  "user": "local-admin",
+  "password": "REPLACE_WITH_LOCAL_PASSWORD",
+  "probePort": 8080
+}

@@ -1,0 +1,21 @@
+serverAddr = "frps.example.com"
+serverPort = 7000
+loginFailExit = false
+auth.method = "token"
+auth.token = "REPLACE_WITH_SERVER_TOKEN"
+log.to = "console"
+log.disablePrintColor = true
+transport.heartbeatInterval = 10
+transport.heartbeatTimeout = 90
+
+webServer.addr = "127.0.0.1"
+webServer.port = 7400
+webServer.user = "local-admin"
+webServer.password = "REPLACE_WITH_LOCAL_PASSWORD"
+
+[[proxies]]
+name = "example-http"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 8080
+remotePort = 18080

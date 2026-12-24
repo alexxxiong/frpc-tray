@@ -1,0 +1,56 @@
+name: Windows build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and verify version
+        shell: pwsh
+        run: |
+          .\build.bat
+          if ($LASTEXITCODE) { throw 'Compilation failed' }
+          $version = [Reflection.AssemblyName]::GetAssemblyName("$PWD\FrpcTray.exe").Version
+          $fileVersion = (Get-Item FrpcTray.exe).VersionInfo.FileVersion
+          if ($version.ToString() -ne $fileVersion -or $version.Revision -ne 0 -or $version.Major + $version.Minor + $version.Build -eq 0) { throw 'Invalid binary version' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$($version.ToString(3))") { throw 'Version mismatch' }
+          Write-Host "FrpcTray $version"
+          New-Item -ItemType Directory dist
+          Copy-Item FrpcTray.exe, build.bat, frpc.example.toml, FrpcTray.example.json, README.md dist
+          Set-Location dist
+          Get-ChildItem -File | Where-Object Name -ne SHA256SUMS.txt | Sort-Object Name | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
+          } | Set-Content SHA256SUMS.txt -Encoding ascii
+          Get-Content SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FrpcTray
+          path: dist/
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: FrpcTray
+          path: dist
+      - name: 发布 Windows 托盘程序
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $assets = (Get-ChildItem dist -File).FullName
+          gh release create $env:GITHUB_REF_NAME @assets --repo $env:GITHUB_REPOSITORY --verify-tag --title "FrpcTray $env:GITHUB_REF_NAME" --notes-file dist/README.md

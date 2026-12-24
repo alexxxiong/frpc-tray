@@ -1,0 +1,11 @@
+*
+!/.gitignore
+!/Tray.cs
+!/Child.cs
+!/README.md
+!/build.bat
+!/frpc.example.toml
+!/FrpcTray.example.json
+!/.github/
+!/.github/workflows/
+!/.github/workflows/build.yml
