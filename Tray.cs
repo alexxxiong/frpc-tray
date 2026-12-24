@@ -15,6 +15,8 @@ using System.Windows.Forms;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
 [assembly:System.Reflection.AssemblyVersion("0.1.1.0")]
+[assembly:System.Reflection.AssemblyFileVersion("0.1.1.0")]
+[assembly:System.Reflection.AssemblyInformationalVersion("0.1.1")]
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 class Settings {
@@ -31,9 +33,15 @@ class Tray : ApplicationContext {
     static readonly string Pipe=Name+"."+Sid.Value;
     static string Json(object value){return new JavaScriptSerializer{MaxJsonLength=int.MaxValue}.Serialize(value);}
     static string Error(string message){return Json(new {ok=false,error=message});}
+    static int Output(string result){
+        using(var output=new StreamWriter(Console.OpenStandardOutput(),new UTF8Encoding(false))) output.WriteLine(result);
+        return result.StartsWith("{\"ok\":true")?0:1;
+    }
     [STAThread] static int Main(string[] args){
         if(args.Length>0){
             if(args[0].StartsWith("--")) args[0]=args[0].Substring(2);
+            if(args.Length==1 && args[0]=="version")
+                return Output(Json(new {ok=true,version=typeof(Tray).Assembly.GetName().Version.ToString(3)}));
             string result;
             try {
                 using(var pipe=new NamedPipeClientStream(".",Pipe,PipeDirection.InOut,PipeOptions.None,TokenImpersonationLevel.Identification)){
@@ -44,8 +52,7 @@ class Tray : ApplicationContext {
                     if(result==null) throw new IOException();
                 }
             }catch(Exception){result=Error("托盘未运行或通信失败");}
-            using(var output=new StreamWriter(Console.OpenStandardOutput(),new UTF8Encoding(false))) output.WriteLine(result);
-            return result.StartsWith("{\"ok\":true")?0:1;
+            return Output(result);
         }
         bool created;
         using(var mutex=new Mutex(true,@"Global\FrpcTray",out created)){

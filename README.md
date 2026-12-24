@@ -2,9 +2,13 @@
 
 Windows 桌面托盘里的 frpc 进程管理器。无需安装服务。需要 .NET Framework 4.8 或更高兼容版本。程序未签名。
 
+## v0.1.1 升级说明
+
+从 v0.1.0 升级时先退出托盘，保留原 frpc.toml，将可选配置 FrpcTray.json 改名为 frpc-tray.json，再替换程序。新版通过独立的 frpc 命令热加载，支持双横线命令和离线版本查询。
+
 ## 下载与启动
 
-1. 本文适用于 0.1.1 及后续兼容版本。若尚未发布，请从 [main 构建](https://github.com/alexxxiong/frpc-tray/actions/workflows/build.yml?query=branch%3Amain) 下载 FrpcTray artifact 或自行编译。旧版 v0.1.0 请使用其随附文档。正式发布后，从 [最新发布](https://github.com/alexxxiong/frpc-tray/releases/latest) 下载 FrpcTray.exe、两个 example 文件和 SHA256SUMS.txt。用 PowerShell 的 `Get-FileHash .\FrpcTray.exe -Algorithm SHA256` 核对清单。
+1. 从 [v0.1.1 发布页](https://github.com/alexxxiong/frpc-tray/releases/tag/v0.1.1) 下载 [FrpcTray.exe](https://github.com/alexxxiong/frpc-tray/releases/download/v0.1.1/FrpcTray.exe)、frpc.toml.example、frpc-tray.example.json 和 SHA256SUMS.txt。用 PowerShell 的 `Get-FileHash .\FrpcTray.exe -Algorithm SHA256` 核对清单。
 2. 从 [frp 官方发布](https://github.com/fatedier/frp/releases) 获取支持 TOML 的 Windows 版本，把 frpc.exe 放到同一个可写目录。托盘包不含 frpc。
 3. 复制 frpc.toml.example 为 frpc.toml。替换服务器、令牌、代理和管理密码。示例会把本机 8080 服务映射到服务器 18080 端口，请确认允许外部访问。可先运行 `.\frpc.exe verify -c frpc.toml`。
 4. 可选复制 frpc-tray.example.json 为 frpc-tray.json，同步管理凭据和端口。双击 FrpcTray.exe，右键托盘图标管理，双击看日志。程序以自身目录为工作目录，静默运行 `frpc.exe -c frpc.toml`。全局互斥量限制整台机器只运行一个实例。
@@ -44,6 +48,7 @@ webServer.password = "REPLACE_WITH_LOCAL_PASSWORD"
 在运行托盘的同一用户下，通过 PowerShell 管道读取 UTF-8 JSON。Windows PowerShell 可先设置 `[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)`。
 
 ```powershell
+.\FrpcTray.exe --version | ConvertFrom-Json
 .\FrpcTray.exe --status | ConvertFrom-Json
 .\FrpcTray.exe --reload | ConvertFrom-Json
 .\FrpcTray.exe --restart | ConvertFrom-Json
@@ -52,7 +57,7 @@ webServer.password = "REPLACE_WITH_LOCAL_PASSWORD"
 .\FrpcTray.exe --start | ConvertFrom-Json
 ```
 
-命令也兼容省略双横线的写法。命令通过当前用户的命名管道发送。ok 表示命令是否成功，运行情况见 running、state、summary。logs 默认 100 行，可选 1 至 2000。失败退出码为 1。
+命令也兼容省略双横线的写法。`--version` 可在托盘未运行时返回 `{"ok":true,"version":"0.1.1"}`。其他命令通过当前用户的命名管道发送。ok 表示命令是否成功，运行情况见 running、state、summary。logs 默认 100 行，可选 1 至 2000。失败退出码为 1。
 
 ## 自行编译
 

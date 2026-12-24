@@ -21,6 +21,9 @@ jobs:
           if ($LASTEXITCODE) { throw 'Compilation failed' }
           $version = [Reflection.AssemblyName]::GetAssemblyName("$PWD\FrpcTray.exe").Version
           $fileVersion = (Get-Item FrpcTray.exe).VersionInfo.FileVersion
+          $product = (Get-Item FrpcTray.exe).VersionInfo.ProductVersion
+          $cli = .\FrpcTray.exe --version | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $cli.ok -ne $true -or $cli.version -cne $version.ToString(3) -or $product -cne $cli.version) { throw 'CLI or product version mismatch' }
           if ($version.ToString() -ne $fileVersion -or $version.Revision -ne 0 -or $version.Major + $version.Minor + $version.Build -eq 0) { throw 'Invalid binary version' }
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$($version.ToString(3))") { throw 'Version mismatch' }
           Write-Host "FrpcTray $version"
